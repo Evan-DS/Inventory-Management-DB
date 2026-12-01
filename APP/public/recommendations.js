@@ -64,18 +64,15 @@
     }
   }
 
-  // Put a suggested product into the first empty order line, or a new line.
-  function addSuggestedProduct(productId, productName) {
-    if (selectedProductIds().includes(productId)) {
-      showToast(`${productName} is already in this order.`);
-      return;
-    }
+  // Put a product into the first empty order line, or a new line. Returns its <select>,
+  // or null when the order already has the maximum number of lines.
+  function placeProductInOrder(productId, productName) {
     let line = $$('.order-line').find((row) => !$('.line-product', row).value);
     if (!line) {
       const linesBefore = $$('.order-line').length;
       addOrderLine();
       const lines = $$('.order-line');
-      if (lines.length === linesBefore) return; // line limit reached; app.js shows the message
+      if (lines.length === linesBefore) return null; // app.js shows the line-limit message
       line = lines[lines.length - 1];
     }
     const select = $('.line-product', line);
@@ -83,8 +80,28 @@
       select.add(new Option(`${productName} (ID ${productId})`, productId));
     }
     select.value = productId;
+    return select;
+  }
+
+  function addSuggestedProduct(productId, productName) {
+    if (selectedProductIds().includes(productId)) {
+      showToast(`${productName} is already in this order.`);
+      return;
+    }
+    if (!placeProductInOrder(productId, productName)) return;
     markAddedSuggestions();
     showToast(`${productName} was added to the order.`);
+  }
+
+  // From the Recommendations tab: open Sales orders with the rule's product chosen,
+  // so its suggestions show without searching the long product list.
+  function useInOrder(productId, productName) {
+    activateTab('orders');
+    const select = $$('.order-line .line-product').find((element) => element.value === productId)
+      || placeProductInOrder(productId, productName);
+    if (!select) return;
+    showSuggestions(productId);
+    select.closest('.order-line').scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
   // ---------- Recommendations tab ----------
@@ -94,7 +111,7 @@
     const values = Object.fromEntries(new FormData($('#rules-filter')));
     try {
       const { rules } = await api(`/api/recommendations/rules?${queryString(values)}`);
-      renderRows($('#rules-rows'), rules, (rule, index) => `<tr><td>${index + 1}</td><td><strong>${escapeHtml(rule.AntecedentName)}</strong><div class="muted">ID ${escapeHtml(rule.AntecedentID)}</div></td><td><strong>${escapeHtml(rule.ConsequentName)}</strong><div class="muted">ID ${escapeHtml(rule.ConsequentID)}</div></td><td>${escapeHtml(rule.TimesBoughtTogether)}</td><td>${percent(rule.Support, 2)}</td><td>${percent(rule.Confidence)}</td><td><span class="pill pill-ok">${decimal(rule.Lift)}</span></td></tr>`, 7);
+      renderRows($('#rules-rows'), rules, (rule, index) => `<tr><td>${index + 1}</td><td><strong>${escapeHtml(rule.AntecedentName)}</strong><div class="muted">ID ${escapeHtml(rule.AntecedentID)}</div></td><td><strong>${escapeHtml(rule.ConsequentName)}</strong><div class="muted">ID ${escapeHtml(rule.ConsequentID)}</div></td><td>${escapeHtml(rule.TimesBoughtTogether)}</td><td>${percent(rule.Support, 2)}</td><td>${percent(rule.Confidence)}</td><td><span class="pill pill-ok">${decimal(rule.Lift)}</span></td><td><button class="button button-light button-small" type="button" data-use-product="${escapeHtml(rule.AntecedentID)}" data-product-name="${escapeHtml(rule.AntecedentName)}">Use in order</button></td></tr>`, 8);
       $('#rules-count').textContent = `${rules.length} rules`;
     } catch (error) {
       showToast(error.message);
@@ -116,6 +133,10 @@
     });
     $('#order-form').addEventListener('reset', () => showSuggestions(''));
     $('#rules-filter').addEventListener('submit', loadRules);
+    $('#rules-rows').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-use-product]');
+      if (button) useInOrder(button.dataset.useProduct, button.dataset.productName);
+    });
     loadRules();
   });
 })();

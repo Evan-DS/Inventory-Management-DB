@@ -62,7 +62,7 @@ npm run check
 3. **Sales orders:** create a pending order for a customer and location, inspect its lines and total, then confirm or cancel it. Confirmation deducts stock; cancelling a confirmed order restores it. These changes run in transactions.
 4. **Inventory transfers:** move a quantity from one location to another. The source and destination stock changes and transfer record are committed together.
 5. **Sales analytics:** rank products by confirmed units sold and revenue for a date range, optionally filtered by category, and show current stock across locations.
-6. **Frequently bought together (association rules):** the Recommendations tab lists the strongest rules "customers who buy A also buy B", filtered by product name, minimum times bought together and minimum lift. In Sales orders, choosing a product shows the products most often bought with it; **+ Add** puts one into the order.
+6. **Frequently bought together (association rules):** the Recommendations tab lists the strongest rules "customers who buy A also buy B", filtered by product name, minimum times bought together and minimum lift. In Sales orders, choosing a product shows the products most often bought with it; **+ Add** puts one into the order. **Use in order** on a rule opens Sales orders with that product already chosen.
 
 The application has read and write operations. The low-stock report, sales analytics and association rules are multi-table aggregate queries. Each write operation returns a confirmation or updated record in the interface.
 
