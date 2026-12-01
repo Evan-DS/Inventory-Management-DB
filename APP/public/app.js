@@ -47,7 +47,7 @@ function renderRows(element, rows, renderer, colspan) {
 
 async function loadReferenceData() {
   const [locations, categories, customers, products] = await Promise.all([
-    api('/api/locations'), api('/api/categories'), api('/api/customers?limit=2000'), api('/api/products?limit=2000')
+    api('/api/locations'), api('/api/categories'), api('/api/customers?limit=2000'), api('/api/products?limit=5000')
   ]);
   ['#inventory-location', '#low-location', '#order-location', '#transfer-source', '#transfer-destination'].forEach((selector, index) => {
     const placeholder = index === 0 || index === 1 ? 'All locations' : index === 3 ? 'Choose source' : index === 4 ? 'Choose destination' : 'Choose a location';

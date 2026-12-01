@@ -495,6 +495,10 @@ app.get('/api/analytics/sales', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// "Frequently bought together" recommendations (association rules); see routes/recommendations.js.
+const createRecommendationRouter = require('./routes/recommendations');
+app.use('/api/recommendations', createRecommendationRouter(pool));
+
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'API endpoint not found.')));
 app.use((error, _req, res, _next) => {
   if (error instanceof HttpError) {

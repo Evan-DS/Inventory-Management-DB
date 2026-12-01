@@ -17,6 +17,7 @@
 4. **Confirm and cancel:** confirm the order, show the inventory decrease in Inventory Lookup, then cancel it and show the stock restored.
 5. **Transfer inventory:** move a few units between locations and show the source and destination quantities changed.
 6. **Sales analytics:** choose a date range and show the ranked products, revenue and current inventory. This is another multi-table aggregate query.
+7. **Frequently bought together:** in Recommendations, search "Road Bike" and explain support, confidence and lift. Then in Sales orders choose **Road Bike Model 0663**, show the suggested bike pump and helmet, and click **+ Add**.
 
 ## What still needs to be added by the team
 

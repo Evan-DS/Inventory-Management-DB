@@ -6,10 +6,15 @@ Run from the repository root:
 
 The generated database contains 3,200 products, 38,400 product-location inventory
 records, 6,000 sales orders, approximately 18,000 order lines, and 750 transfers.
+
+Sales orders follow realistic buying patterns (see BUNDLE_RULES, CATEGORY_DEMAND and
+MONTH_DEMAND) so that the Phase 4 dashboard and the "frequently bought together"
+association-rule recommendations have real structure to find.
 """
 from __future__ import annotations
 
 import argparse
+import itertools
 import random
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -35,6 +40,44 @@ ITEM_TYPES = [
     "Resistance Band", "Yoga Mat", "Bike Pump", "Cycling Gloves", "Safety Light",
     "Hiking Pack", "Thermal Jacket", "Fitness Tracker", "Trekking Pole", "Foam Roller",
 ]
+# ---------------------------------------------------------------------------
+# Buying patterns for the Phase 4 dashboard and association-rule recommendations.
+# Without these, every order line is drawn uniformly at random: almost every product
+# pair is bought together only once, so support/confidence/lift carry no signal.
+# ---------------------------------------------------------------------------
+# (anchor item type, companion item type): customers who buy the anchor often add
+# the companion to the same order.
+BUNDLE_RULES = [
+    ("Road Bike", "Helmet"),
+    ("Road Bike", "Bike Pump"),
+    ("Trail Bike", "Helmet"),
+    ("Trail Bike", "Repair Kit"),
+    ("Camping Tent", "Sleeping Bag"),
+    ("Camping Tent", "Headlamp"),
+    ("Running Shoe", "Training Shirt"),
+    ("Yoga Mat", "Resistance Band"),
+    ("Hiking Pack", "Trekking Pole"),
+    ("Fitness Tracker", "Water Bottle"),
+]
+ANCHORS_PER_TYPE = 4          # specific anchor products chosen for each anchor item type
+BUNDLE_ORDER_SHARE = 0.25     # share of orders that start from an anchor product
+COMPANION_PROBABILITY = 0.55  # chance that each companion is added to an anchor order
+BEST_SELLER_COUNT = 80        # products that sell much more often than the rest
+BEST_SELLER_BOOST = 6.0
+
+# Relative demand by product category (categories not listed have demand 1.0).
+CATEGORY_DEMAND = {
+    "Cycling": 1.8, "Camping": 1.6, "Running": 1.5, "Fitness": 1.4,
+    "Outdoor Clothing": 1.3, "Footwear": 1.2, "Hydration": 1.1,
+    "Travel": 0.7, "Nutrition": 0.7, "Tools": 0.6,
+}
+# Relative order volume by calendar month: a summer peak and a holiday peak.
+MONTH_DEMAND = {
+    1: 0.70, 2: 0.75, 3: 0.90, 4: 1.00, 5: 1.20, 6: 1.35,
+    7: 1.45, 8: 1.35, 9: 1.10, 10: 1.00, 11: 1.25, 12: 1.40,
+}
+YEARLY_GROWTH = 0.15  # order volume grows about 15% per year
+
 FIRST_NAMES = ["Alex", "Jordan", "Taylor", "Morgan", "Riley", "Cameron", "Avery", "Jamie", "Drew", "Quinn", "Casey", "Reese", "Parker", "Rowan", "Skyler"]
 LAST_NAMES = ["Smith", "Patel", "Chen", "Singh", "Brown", "Wilson", "Martin", "Lee", "Clark", "Wong", "Thompson", "Khan", "Campbell", "Young", "Scott"]
 LOCATIONS = [
@@ -120,27 +163,74 @@ def generate(seed: int = SEED):
                 rng.randint(10, 160), rng.randint(20, 50), now - timedelta(days=rng.randint(0, 120))
             ]
 
-    # Sales orders and details. The composite key (OrderID, ProductID) is unique because
-    # products are sampled without replacement within each order.
-    orders = []
-    details = []
+    # Buying patterns. Product popularity combines the category demand with a long
+    # tail of individual popularity and a set of best sellers.
+    category_names = {category_id: name for category_id, name, _ in categories}
+    product_weights = []
+    for product_id, _, _, _, _, category_id in products:
+        weight = CATEGORY_DEMAND.get(category_names[category_id], 1.0) * (1.0 + 4.0 * rng.random() ** 6)
+        product_weights.append(weight)
+    for product_id in rng.sample(range(1, 3201), BEST_SELLER_COUNT):
+        product_weights[product_id - 1] *= BEST_SELLER_BOOST
+    product_id_list = list(range(1, 3201))
+    product_cum_weights = list(itertools.accumulate(product_weights))
+
+    # Bundles: specific anchor products (e.g. a road bike) each get specific companion
+    # products (e.g. a helmet and a bike pump) that are often bought in the same order.
+    products_by_type: dict[str, list[int]] = {}
+    for product_id in product_id_list:
+        products_by_type.setdefault(ITEM_TYPES[(product_id * 7) % len(ITEM_TYPES)], []).append(product_id)
+    anchors: list[int] = []
+    companions: dict[int, list[int]] = {}
+    for anchor_type in dict.fromkeys(anchor for anchor, _ in BUNDLE_RULES):
+        for anchor_id in rng.sample(products_by_type[anchor_type], ANCHORS_PER_TYPE):
+            anchors.append(anchor_id)
+            companions[anchor_id] = [
+                rng.choice(products_by_type[companion_type])
+                for rule_anchor, companion_type in BUNDLE_RULES if rule_anchor == anchor_type
+            ]
+
+    # Seasonality: order dates are weighted by month and by gradual yearly growth.
     start_date = datetime(2025, 1, 1)
     date_span_days = (now.date() - start_date.date()).days
+    day_offsets = list(range(date_span_days + 1))
+    day_cum_weights = list(itertools.accumulate(
+        MONTH_DEMAND[(start_date + timedelta(days=offset)).month] * (1 + YEARLY_GROWTH * offset / 365)
+        for offset in day_offsets
+    ))
+
+    # Sales orders and details. The composite key (OrderID, ProductID) is unique because
+    # each product is added to an order at most once.
+    orders = []
+    details = []
     for order_id in range(1, 6001):
         customer_id = rng.randint(1, 1500)
         location_id = rng.randint(1, 12)
         order_date = start_date + timedelta(
-            days=rng.randint(0, date_span_days),
+            days=rng.choices(day_offsets, cum_weights=day_cum_weights)[0],
             hours=rng.randint(8, 19),
             minutes=rng.choice([0, 15, 30, 45]),
         )
         status_roll = rng.random()
         status = "Confirmed" if status_roll < 0.86 else ("Pending" if status_roll < 0.94 else "Cancelled")
         item_count = rng.randint(2, 4)
-        product_ids = rng.sample(range(1, 3201), item_count)
+        product_ids: list[int] = []
+        bundle_items: set[int] = set()
+        if rng.random() < BUNDLE_ORDER_SHARE:
+            anchor_id = rng.choice(anchors)
+            product_ids.append(anchor_id)
+            for companion_id in companions[anchor_id]:
+                if companion_id not in product_ids and rng.random() < COMPANION_PROBABILITY:
+                    product_ids.append(companion_id)
+            bundle_items.update(product_ids)
+        while len(product_ids) < item_count:
+            product_id = rng.choices(product_id_list, cum_weights=product_cum_weights)[0]
+            if product_id not in product_ids:
+                product_ids.append(product_id)
         order_items = []
         for product_id in product_ids:
-            quantity = rng.randint(1, 5)
+            # Bikes, tents and their accessories are usually bought one or two at a time.
+            quantity = rng.randint(1, 2) if product_id in bundle_items else rng.randint(1, 5)
             base_price = product_prices[product_id]
             paid_price = (base_price * Decimal(str(rng.uniform(0.90, 1.00)))).quantize(Decimal("0.01"))
             order_items.append((order_id, product_id, quantity, paid_price))
@@ -303,6 +393,7 @@ def write_samples(data: dict[str, list], counts: dict[str, int]) -> None:
         f.write("| Relation | Generated records |\n|---|---:|\n")
         for table, count in counts.items(): f.write(f"| `{table}` | {count:,} |\n")
         f.write("\nThe generated dataset includes thousands of records in Product, ProductInventory, SalesOrderHeader and SalesOrderDetail, and hundreds of records in InventoryTransfer. All IDs and foreign-key references are generated consistently. Completed transfers and confirmed orders are reflected in the generated ProductInventory quantities.\n")
+        f.write("\nSales orders follow buying patterns defined in `SRC/generate_data.py`: some anchor products are often bought together with specific companion products (e.g. a road bike with a helmet), a set of best sellers and higher-demand categories sell more often, and order volume varies by month with a summer and holiday peak.\n")
 
 
 def main() -> None:

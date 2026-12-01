@@ -53,7 +53,7 @@ From the repository root:
 python SRC/generate_data.py
 ```
 
-This regenerates the sample-record file and `DUMP/ioms_database_dump.sql` using a fixed seed. Import the dump into a **clean MySQL 8.0.16+ database**. It drops and recreates the eight project tables, so do not import it into a database containing data you need to keep.
+This regenerates the sample-record file and `DUMP/ioms_database_dump.sql` using a fixed seed. The generated orders contain deliberate buying patterns (bundles such as a road bike with a helmet, best sellers, higher-demand categories and monthly seasonality) used by the Phase 4 recommendations; see the constants at the top of `SRC/generate_data.py`. Import the dump into a **clean MySQL 8.0.16+ database**. It drops and recreates the eight project tables, so do not import it into a database containing data you need to keep.
 
 For a command-line MySQL client:
 
@@ -87,3 +87,5 @@ These are offline checks using a SQLite compatibility adapter. They are useful f
 ## Phase 4 application
 
 The Express application is in `APP/`. See `APP/README.md` for setup. It uses the same eight-table schema and reads database credentials from `APP/.env`. Do not commit `.env` or `node_modules`.
+
+The "frequently bought together" recommendations use association rules (support, confidence and lift) computed in SQL; `SQL/recommendations.sql` contains the queries for MySQL Workbench and `APP/README.md` explains the method.

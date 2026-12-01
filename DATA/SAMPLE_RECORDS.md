@@ -46,7 +46,7 @@ The following are five representative records from each relation in the generate
 
 | ProductID | LocationID | Quantity | ReorderPoint | LastUpdated |
 | --- | --- | --- | --- | --- |
-| 1 | 1 | 134 | 28 | 2025-01-15 09:15:00 |
+| 1 | 1 | 135 | 28 | 2026-10-16 12:00:00 |
 | 1 | 2 | 67 | 20 | 2026-08-24 12:00:00 |
 | 1 | 3 | 108 | 44 | 2026-10-11 12:00:00 |
 | 1 | 4 | 104 | 38 | 2026-08-06 12:00:00 |
@@ -56,28 +56,28 @@ The following are five representative records from each relation in the generate
 
 | OrderID | OrderDate | OrderStatus | CustomerID | LocationID |
 | --- | --- | --- | --- | --- |
-| 1 | 2025-03-08 14:45:00 | Confirmed | 676 | 1 |
-| 2 | 2025-01-11 11:30:00 | Pending | 559 | 2 |
-| 3 | 2026-02-20 15:45:00 | Confirmed | 1182 | 6 |
-| 4 | 2025-10-25 18:45:00 | Confirmed | 736 | 10 |
-| 5 | 2025-04-26 17:45:00 | Confirmed | 1360 | 3 |
+| 1 | 2026-07-25 10:15:00 | Confirmed | 1288 | 9 |
+| 2 | 2025-03-25 15:30:00 | Confirmed | 164 | 11 |
+| 3 | 2026-05-11 15:15:00 | Confirmed | 678 | 9 |
+| 4 | 2025-06-30 12:15:00 | Confirmed | 655 | 1 |
+| 5 | 2025-02-11 10:45:00 | Confirmed | 599 | 7 |
 
-## SalesOrderDetail (17,944 records)
+## SalesOrderDetail (18,037 records)
 
 | OrderID | ProductID | QuantityOrdered | UnitPrice |
 | --- | --- | --- | --- |
-| 1 | 1427 | 1 | 143.65 |
-| 1 | 3158 | 5 | 232.29 |
-| 2 | 2476 | 1 | 137.62 |
-| 2 | 3101 | 3 | 102.31 |
-| 3 | 2429 | 2 | 27.50 |
+| 1 | 831 | 2 | 154.82 |
+| 1 | 2557 | 3 | 151.72 |
+| 1 | 2727 | 2 | 92.46 |
+| 2 | 473 | 1 | 145.31 |
+| 2 | 190 | 1 | 104.62 |
 
 ## InventoryTransfer (750 records)
 
 | TransferID | Quantity | TransferDate | TransferStatus | ProductID | SourceLocationID | DestinationLocationID |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 5 | 2026-04-04 12:00:00 | Completed | 1281 | 9 | 12 |
-| 2 | 7 | 2026-07-03 12:00:00 | Completed | 3195 | 6 | 11 |
-| 3 | 2 | 2026-09-25 12:00:00 | Completed | 2160 | 8 | 12 |
-| 4 | 5 | 2026-03-06 12:00:00 | Completed | 2496 | 1 | 3 |
-| 5 | 3 | 2026-06-28 12:00:00 | Pending | 1545 | 7 | 8 |
+| 1 | 2 | 2026-06-26 12:00:00 | Completed | 2916 | 1 | 9 |
+| 2 | 10 | 2026-06-11 12:00:00 | Pending | 58 | 1 | 5 |
+| 3 | 4 | 2026-01-31 12:00:00 | Pending | 2303 | 1 | 2 |
+| 4 | 5 | 2026-07-11 12:00:00 | Completed | 2434 | 1 | 12 |
+| 5 | 4 | 2026-09-24 12:00:00 | Completed | 1437 | 2 | 8 |

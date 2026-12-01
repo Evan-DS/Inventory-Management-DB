@@ -1,0 +1,6 @@
+# Local secrets and installed packages: never commit these
+.env
+node_modules/
+
+# Python cache created by the test script
+__pycache__/

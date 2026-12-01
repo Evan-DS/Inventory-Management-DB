@@ -1,0 +1,26 @@
+/* "Frequently bought together" recommendations (recommendations.js). */
+
+/* Suggestions under the sales-order product lines */
+.suggestions{margin-top:14px;border:1px solid #d7e3f8;background:#fff;border-radius:9px;padding:14px 16px}
+.suggestions-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:10px;font-size:13px}
+.suggestions-empty{margin:0;color:#667386;font-size:13px}
+.suggestion-list{display:grid}
+.suggestion{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid #edf0f4}
+.suggestion:first-child{border-top:0;padding-top:2px}
+.suggestion-name{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px}
+.suggestion-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.suggestion-metrics{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.suggestion-metrics span{font-size:11px;font-weight:700;color:#2858a0;background:#eef3fc;border-radius:20px;padding:4px 8px;white-space:nowrap}
+.suggestion .button{min-width:72px}
+.suggestion .button:disabled{cursor:default}
+
+/* Metric definitions under the association-rule table */
+.metric-help{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0 0;font-size:12.5px;line-height:1.5;color:#667386}
+.metric-help dt{font-weight:750;color:#344054;margin-bottom:3px}
+.metric-help dd{margin:0}
+
+@media(max-width:650px){
+  .suggestion{grid-template-columns:minmax(0,1fr) auto}
+  .suggestion .button{grid-column:2;grid-row:1}
+  .suggestion-metrics{grid-column:1/-1;grid-row:2;justify-content:flex-start}
+}

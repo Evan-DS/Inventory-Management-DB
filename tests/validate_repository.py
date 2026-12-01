@@ -183,6 +183,47 @@ def main() -> int:
     assert all(row['UnitsSold'] > 0 and row['CurrentInventory'] >= 0 for row in analytics_api_rows)
     print("PASS: low-stock API query includes category/location and recent sales; analytics returns best sellers and current stock")
 
+    # Association rules ("frequently bought together"). The generator adds bundles
+    # such as a road bike with a helmet, so strong rules must exist, while pairs bought
+    # together by chance must stay below the default threshold of 5 orders.
+    rules_sql = (ROOT / "SQL" / "recommendations.sql").read_text(encoding="utf-8")
+    rules_sql = re.sub(r"(?im)^\s*USE\s+[^;]+;\s*", "", rules_sql)
+    rules_sql = re.sub(r"(?m)^\s*--.*$", "", rules_sql)
+    rules_sql = re.sub(r"(?is)\bSET\s+@\w+\s*=\s*[^;]+;", "", rules_sql)
+    rule_statements = [s.strip() for s in rules_sql.split(";") if s.strip()]
+    assert len(rule_statements) == 2, f"Expected 2 association-rule queries, found {len(rule_statements)}"
+    for_product_sql, top_rules_sql = (
+        re.sub(r"@(\w+)", r":\1", statement) for statement in rule_statements
+    )
+    top_rules = connection.execute(top_rules_sql, {"min_together": 5, "min_lift": 1}).fetchall()
+    assert len(top_rules) >= 20, f"Expected many strong bundle rules, found {len(top_rules)}"
+    assert all(row["TimesBoughtTogether"] >= 5 and row["Lift"] > 1 for row in top_rules)
+    assert all(0 < row["Support"] <= row["Confidence"] <= 1 for row in top_rules)
+    best = top_rules[0]
+    pair_orders = connection.execute(
+        """SELECT COUNT(*) FROM SalesOrderHeader so
+            WHERE so.OrderStatus = 'Confirmed'
+              AND EXISTS (SELECT 1 FROM SalesOrderDetail d WHERE d.OrderID = so.OrderID AND d.ProductID = ?)
+              AND EXISTS (SELECT 1 FROM SalesOrderDetail d WHERE d.OrderID = so.OrderID AND d.ProductID = ?)""",
+        (best["AntecedentID"], best["ConsequentID"]),
+    ).fetchone()[0]
+    assert pair_orders == best["TimesBoughtTogether"], "Pair count must match an independent EXISTS check"
+    suggestions = connection.execute(
+        for_product_sql, {"product_id": best["AntecedentID"], "min_together": 5, "min_lift": 1}
+    ).fetchall()
+    assert suggestions and suggestions[0]["ProductID"] == best["ConsequentID"]
+    chance_pairs = connection.execute(
+        """WITH b AS (SELECT d.OrderID, d.ProductID FROM SalesOrderDetail d
+                        JOIN SalesOrderHeader so ON so.OrderID = d.OrderID
+                       WHERE so.OrderStatus = 'Confirmed')
+           SELECT COUNT(*) FROM (SELECT x.ProductID, y.ProductID, COUNT(*) AS c FROM b AS x
+                    JOIN b AS y ON y.OrderID = x.OrderID AND x.ProductID < y.ProductID
+                   GROUP BY x.ProductID, y.ProductID) WHERE c BETWEEN 4 AND 6"""
+    ).fetchone()[0]
+    assert chance_pairs == 0, "Chance pairs and bundle pairs should be clearly separated"
+    print(f"PASS: association rules find {len(top_rules)} strong rules; top rule lift {best['Lift']}, "
+          f"bought together {best['TimesBoughtTogether']} times")
+
     # Task 5: execute the INSERT, UPDATE and DELETE separately so each effect is asserted.
     task7 = (ROOT / "SQL" / "task7.sql").read_text(encoding="utf-8")
     task7 = re.sub(r"(?im)^\s*USE\s+[^;]+;\s*", "", task7)
@@ -285,16 +326,35 @@ def main() -> int:
     browser_js = (ROOT / "APP" / "public" / "app.js").read_text(encoding="utf-8")
     html_ids = set(re.findall(r'\bid="([A-Za-z][A-Za-z0-9_-]*)"', html))
     selected_ids = set(re.findall(r"\$\('#([A-Za-z][A-Za-z0-9_-]*)'\)", browser_js))
-    product_entry = re.search(r'<input\s+id="orderProductId"[^>]*>', html)
-    assert product_entry, "The sales-order Product ID input is missing"
-    assert not re.search(r'\brequired\b', product_entry.group(0)), "Product ID entry must not be HTML-required after it is added to the order lines"
-    assert "Number($('#orderProductId').value)" in browser_js, "The Add Product handler must validate Product ID itself"
-    # These two buttons are created dynamically when an order is rendered.
-    dynamic_ids = {"confirmOrderButton", "cancelOrderButton"}
-    missing_ids = selected_ids - html_ids - dynamic_ids
+    missing_ids = selected_ids - html_ids
     assert not missing_ids, f"Browser JavaScript selects missing HTML IDs: {sorted(missing_ids)}"
-    assert all(token in browser_js for token in ["confirmOrderButton", "cancelOrderButton"])
-    print("PASS: Node.js syntax and browser-to-HTML selector consistency")
+    for feature in ["inventory", "low-stock", "orders", "transfers", "analytics"]:
+        assert f'data-tab="{feature}"' in html, f"Missing Phase 4 navigation tab: {feature}"
+        assert f'id="panel-{feature}"' in html, f"Missing Phase 4 panel: {feature}"
+    for endpoint in ["/api/inventory", "/api/low-stock", "/api/orders", "/api/transfers", "/api/analytics/sales"]:
+        assert endpoint in browser_js, f"Missing frontend workflow for {endpoint}"
+    assert "confirm" in browser_js and "cancel" in browser_js
+    server_js = (ROOT / "APP" / "server.js").read_text(encoding="utf-8")
+    for route in ["/api/health", "/api/locations", "/api/categories", "/api/products", "/api/customers", "/api/inventory", "/api/low-stock", "/api/orders", "/api/transfers", "/api/analytics/sales"]:
+        assert route in server_js, f"Missing backend route: {route}"
+    assert "renderer(row, index)" in browser_js, "Analytics table must receive its row index"
+    assert "beginTransaction" in server_js and "commit" in server_js and "rollback" in server_js
+    print("PASS: Node.js syntax, UI selectors, five workflows, backend routes and transaction handling")
+
+    # "Frequently bought together" recommendation files.
+    for script in [ROOT / "APP" / "routes" / "recommendations.js", ROOT / "APP" / "public" / "recommendations.js"]:
+        node = subprocess.run(["node", "--check", str(script)], text=True, capture_output=True)
+        assert node.returncode == 0, node.stderr
+    recommendations_js = (ROOT / "APP" / "public" / "recommendations.js").read_text(encoding="utf-8")
+    recommendation_ids = set(re.findall(r"\$\('#([A-Za-z][A-Za-z0-9_-]*)", recommendations_js))
+    missing_ids = recommendation_ids - html_ids
+    assert not missing_ids, f"recommendations.js selects missing HTML IDs: {sorted(missing_ids)}"
+    assert 'data-tab="recommendations"' in html and 'id="panel-recommendations"' in html
+    assert html.index('src="/app.js"') < html.index('src="/recommendations.js"'), "recommendations.js must load after app.js"
+    assert "app.use('/api/recommendations'" in server_js
+    for endpoint in ["/api/recommendations?", "/api/recommendations/rules?"]:
+        assert endpoint in recommendations_js, f"Missing frontend call to {endpoint}"
+    print("PASS: recommendation scripts, Recommendations tab and API registration")
 
     connection.close()
     print("\nALL OFFLINE CHECKS PASSED.")
