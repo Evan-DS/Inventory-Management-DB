@@ -7,8 +7,11 @@
   <title>Inventory Management System</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/recommendations.css">
+  <link rel="stylesheet" href="/dashboard.css">
   <script src="/app.js" defer></script>
   <script src="/recommendations.js" defer></script>
+  <script src="/vendor/chart.js" defer></script>
+  <script src="/dashboard.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -27,6 +30,7 @@
       <button class="tab" data-tab="transfers" type="button">Transfers</button>
       <button class="tab" data-tab="analytics" type="button">Sales analytics</button>
       <button class="tab" data-tab="recommendations" type="button">Recommendations</button>
+      <button class="tab" data-tab="dashboard" type="button">Dashboard</button>
     </nav>
 
     <section class="panel active" id="panel-inventory">
@@ -107,6 +111,40 @@
         <div><dt>Confidence</dt><dd>Of the orders that contain A, the share that also contain B.</dd></div>
         <div><dt>Lift</dt><dd>Confidence divided by B’s overall share of orders. Above 1 means the pair is bought together more often than chance.</dd></div>
       </dl>
+    </section>
+    <section id="panel-dashboard" class="panel" aria-labelledby="dashboard-title">
+      <div class="section-heading dashboard-heading">
+        <div>
+          <h2 id="dashboard-title">Sales &amp; Inventory Dashboard</h2>
+          <p>Sales figures include confirmed orders only.</p>
+        </div>
+        <button class="button button-light" id="refresh-dashboard" type="button">Refresh dashboard</button>
+      </div>
+
+      <div class="dashboard-grid">
+        <article class="dashboard-card dashboard-card-wide">
+          <h3>Monthly Sales Revenue (CAD)</h3>
+          <p class="dashboard-status" data-chart-status="monthly-sales" role="status"></p>
+          <div class="dashboard-chart" hidden>
+            <canvas id="monthly-sales-chart" aria-label="Monthly sales revenue" role="img"></canvas>
+          </div>
+        </article>
+        <article class="dashboard-card">
+          <h3>Sales by Category (CAD)</h3>
+          <p class="dashboard-status" data-chart-status="category-sales" role="status"></p>
+          <div class="dashboard-chart" hidden>
+            <canvas id="category-sales-chart" aria-label="Sales revenue by category" role="img"></canvas>
+          </div>
+        </article>
+        <article class="dashboard-card">
+          <h3>Low-Stock Products by Warehouse</h3>
+          <p class="muted">Stock at or below its reorder point.</p>
+          <p class="dashboard-status" data-chart-status="low-stock-by-location" role="status"></p>
+          <div class="dashboard-chart" hidden>
+            <canvas id="low-stock-by-location-chart" aria-label="Low-stock product counts by warehouse" role="img"></canvas>
+          </div>
+        </article>
+      </div>
     </section>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <footer>Inventory and Order Management System · ECE 9014</footer>
