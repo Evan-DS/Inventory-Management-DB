@@ -499,6 +499,60 @@ app.get('/api/analytics/sales', async (req, res, next) => {
 const createRecommendationRouter = require('./routes/recommendations');
 app.use('/api/recommendations', createRecommendationRouter(pool));
 
+app.get('/api/dashboard/monthly-sales', async (_req, res, next) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT DATE_FORMAT(so.OrderDate, '%Y-%m') AS SalesMonth,
+             SUM(sod.QuantityOrdered * sod.UnitPrice) AS SalesRevenue
+        FROM SalesOrderHeader AS so
+        JOIN SalesOrderDetail AS sod ON sod.OrderID = so.OrderID
+       WHERE so.OrderStatus = 'Confirmed'
+       GROUP BY SalesMonth
+       ORDER BY SalesMonth
+    `);
+    res.json(rows);
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get('/api/dashboard/category-sales', async (_req, res, next) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT pc.CategoryID, pc.CategoryName,
+             SUM(sod.QuantityOrdered * sod.UnitPrice) AS SalesRevenue
+        FROM SalesOrderHeader AS so
+        JOIN SalesOrderDetail AS sod ON sod.OrderID = so.OrderID
+        JOIN Product AS p ON p.ProductID = sod.ProductID
+        JOIN ProductCategory AS pc ON pc.CategoryID = p.CategoryID
+       WHERE so.OrderStatus = 'Confirmed'
+       GROUP BY pc.CategoryID, pc.CategoryName
+       ORDER BY SalesRevenue DESC, pc.CategoryName
+    `);
+    res.json(rows);
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get('/api/dashboard/low-stock-by-location', async (_req, res, next) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT l.LocationID, l.LocationName,
+             COUNT(pi.ProductID) AS LowStockCount
+        FROM Location AS l
+        LEFT JOIN ProductInventory AS pi
+          ON pi.LocationID = l.LocationID
+         AND pi.Quantity <= pi.ReorderPoint
+       GROUP BY l.LocationID, l.LocationName
+       ORDER BY LowStockCount DESC, l.LocationName
+    `);
+    res.json(rows);
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'API endpoint not found.')));
 app.use((error, _req, res, _next) => {
   if (error instanceof HttpError) {
