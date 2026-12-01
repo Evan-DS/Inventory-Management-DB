@@ -107,6 +107,10 @@ CREATE TABLE IF NOT EXISTS SalesOrderDetail (
     INDEX idx_order_detail_product (ProductID, OrderID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- The two location foreign keys use ON UPDATE RESTRICT rather than CASCADE: MySQL does not
+-- allow a column used in a CHECK constraint (chk_transfer_distinct_locations) to also be
+-- changed by a foreign key referential action (ERROR 3823). LocationID is a surrogate key
+-- that is never updated, so RESTRICT has no practical effect.
 CREATE TABLE IF NOT EXISTS InventoryTransfer (
     TransferID INT NOT NULL AUTO_INCREMENT,
     Quantity INT NOT NULL,
@@ -124,10 +128,10 @@ CREATE TABLE IF NOT EXISTS InventoryTransfer (
         ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_transfer_source_location FOREIGN KEY (SourceLocationID)
         REFERENCES Location (LocationID)
-        ON UPDATE CASCADE ON DELETE RESTRICT,
+        ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT fk_transfer_destination_location FOREIGN KEY (DestinationLocationID)
         REFERENCES Location (LocationID)
-        ON UPDATE CASCADE ON DELETE RESTRICT,
+        ON UPDATE RESTRICT ON DELETE RESTRICT,
     INDEX idx_transfer_product_date (ProductID, TransferDate),
     INDEX idx_transfer_source_date (SourceLocationID, TransferDate),
     INDEX idx_transfer_destination_date (DestinationLocationID, TransferDate)
