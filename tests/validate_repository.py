@@ -19,13 +19,22 @@ DUMP = ROOT / "DUMP" / "ioms_database_dump.sql"
 def mysql_to_sqlite(script: str) -> str:
     # SQLite is used only as an offline integrity/query cross-check. Remove MySQL
     # connection/session commands, AUTO_INCREMENT, table indexes, and engine suffixes.
+    # Handles both the generated dump and a mysqldump export (the final dump).
+    script = re.sub(r"/\*!\d*.*?\*/", "", script, flags=re.S)  # mysqldump version comments
+    script = re.sub(r"(?im)^\s*(?:UN)?LOCK\s+TABLES\b[^;]*;\s*", "", script)
     script = re.sub(r"(?im)^\s*CREATE\s+DATABASE\b[^;]*;\s*", "", script)
     script = re.sub(r"(?im)^\s*USE\s+[^;]+;\s*", "", script)
     script = re.sub(r"(?im)^\s*SET\s+FOREIGN_KEY_CHECKS\s*=\s*\d+;\s*", "", script)
+    # Table options such as ENGINE=InnoDB AUTO_INCREMENT=1501 DEFAULT CHARSET=... COLLATE=...
+    script = re.sub(r"\)\s*ENGINE\s*=[^;]*;", ");", script, flags=re.I)
     script = re.sub(r"\bAUTO_INCREMENT\b", "", script, flags=re.I)
+    script = re.sub(r"\s+COLLATE\s+\w+", "", script, flags=re.I)
+    script = re.sub(r"\s+CHARACTER\s+SET\s+\w+", "", script, flags=re.I)
+    script = re.sub(r"_utf8mb4(?=')", "", script)  # charset introducers: _utf8mb4'Pending'
     script = re.sub(r"\bDROP\s+TEMPORARY\s+TABLE\b", "DROP TABLE", script, flags=re.I)
     script = re.sub(r",\s*INDEX\s+\w+\s*\([^)]*\)", "", script, flags=re.I)
-    script = re.sub(r"\)\s*ENGINE\s*=\s*InnoDB\s+DEFAULT\s+CHARSET\s*=\s*utf8mb4\s+COLLATE\s*=\s*utf8mb4_unicode_ci\s*;", ");", script, flags=re.I)
+    script = re.sub(r",\s*KEY\s+`?\w+`?\s*\([^)]*\)", "", script, flags=re.I)  # mysqldump indexes
+    script = re.sub(r"\bUNIQUE\s+KEY\s+(`?\w+`?)\s*\(", r"CONSTRAINT \1 UNIQUE (", script, flags=re.I)
     return script
 
 
@@ -42,12 +51,17 @@ def main() -> int:
         return 1
 
     connection = sqlite3.connect(":memory:")
-    connection.execute("PRAGMA foreign_keys = ON")
     connection.row_factory = sqlite3.Row
 
+    # mysqldump writes tables in alphabetical order, so a child table (for example
+    # InventoryTransfer) loads before its parents. Load with foreign keys off, then
+    # check every reference explicitly before turning enforcement on.
     dump_sql = mysql_to_sqlite(DUMP.read_text(encoding="utf-8"))
     connection.executescript(dump_sql)
-    print("PASS: generated database dump creates and loads in the offline SQL adapter")
+    violations = connection.execute("PRAGMA foreign_key_check").fetchall()
+    assert not violations, f"Dump has broken foreign-key references: {[tuple(v) for v in violations[:5]]}"
+    connection.execute("PRAGMA foreign_keys = ON")
+    print("PASS: database dump loads in the offline SQL adapter with no broken foreign keys")
 
     expected = {
         "ProductCategory": 20,
