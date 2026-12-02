@@ -18,7 +18,8 @@ const pool = mysql.createPool({
   queueLimit: 0,
   decimalNumbers: true,
   dateStrings: true,
-  enableKeepAlive: true
+  enableKeepAlive: true,
+  allowPublicKeyRetrieval: true
 });
 
 app.disable('x-powered-by');
