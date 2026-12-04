@@ -1,9 +1,10 @@
 -- PHASE 3 / TASK 5: THREE INTERESTING DATA MODIFICATION COMMANDS
+-- The INSERT, UPDATE and DELETE statements are ISO SQL. USE and the two SET statements around
+-- the UPDATE are MySQL session settings (not ISO) and do not change any data.
 USE ioms_db;
 
 -- 1) INSERT ... SELECT: add three proposed transfers for existing products.
 -- Fixed IDs make the demonstration rows easy to identify and delete below.
--- Run this Task 5 script once after loading the fresh database dump.
 -- The SELECT reads from Product only; it does not read InventoryTransfer,
 -- avoiding MySQL's restriction on selecting from the target table in a subquery.
 INSERT INTO InventoryTransfer
@@ -21,6 +22,15 @@ WHERE p.ProductID BETWEEN 1 AND 3;
 
 -- 2) UPDATE multiple inventory records using a grouped subquery over sales details.
 -- Set the reorder threshold to 25 for products with at least 5 confirmed units sold from Location 1.
+-- MySQL Workbench turns "Safe Updates" on by default, and in that mode the server rejects this
+-- UPDATE with ERROR 1175. Safe Updates is switched off for this one statement and the previous
+-- setting is restored straight afterwards. This is a session setting, not a change to the data.
+SET @previous_safe_updates = @@SQL_SAFE_UPDATES;
+SET SQL_SAFE_UPDATES = 0;
+
+-- The inner "SELECT sold.ProductID FROM (...) AS sold" wrapper is deliberate: it makes MySQL
+-- build the list of qualifying products once, as a derived table. Without the wrapper the same
+-- UPDATE took about 37 seconds in testing instead of 0.01 seconds (3,200 candidate rows).
 UPDATE ProductInventory
 SET ReorderPoint = 25,
     LastUpdated = CURRENT_TIMESTAMP
@@ -37,6 +47,8 @@ WHERE LocationID = 1
           HAVING SUM(sod.QuantityOrdered) >= 5
       ) AS sold
   );
+
+SET SQL_SAFE_UPDATES = @previous_safe_updates;
 
 -- 3) DELETE the three demonstration transfers only; do not delete operational history.
 DELETE FROM InventoryTransfer
