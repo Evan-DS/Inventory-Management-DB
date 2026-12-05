@@ -1,19 +1,17 @@
 -- PHASE 3 / TASK 1: CREATE THE DATABASE SCHEMA
 -- Run this script in a fresh MySQL 8.0.16+ database session (CHECK constraints need 8.0.16+).
 -- It creates the 8 relations from the Phase 2 relational schema.
+-- First run SQL/setup_database.sql, which creates the empty ioms_db database.
 -- Task 2 (the three INSERT forms) is in task4.sql; run that file next on this clean schema.
 
 -- Inventory and Order Management System (IOMS)
 -- Relational schema from Phase 2 (8 relations), written in ISO SQL wherever MySQL allows it.
 -- MySQL-specific items that remain, because MySQL has no ISO equivalent for them:
---   * CREATE DATABASE ... CHARACTER SET and USE (session setup, not part of the schema)
+--   * USE (session setup, not part of the schema)
 --   * AUTO_INCREMENT (MySQL does not support ISO identity columns)
 --   * the DATETIME type (MySQL's TIMESTAMP has a different range and time-zone behaviour)
 -- Indexes are created with CREATE INDEX statements after each table.
 
-CREATE DATABASE IF NOT EXISTS ioms_db
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
 USE ioms_db;
 
 CREATE TABLE ProductCategory (

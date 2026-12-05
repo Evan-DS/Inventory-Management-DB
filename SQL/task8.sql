@@ -2,14 +2,11 @@
 -- Run after loading the database dump. Parts 1 to 3 run cleanly as one script.
 -- Part 4 contains statements that are EXPECTED to fail. Workbench stops a script at the
 -- first error, so run each Part 4 statement on its own (Ctrl+Enter) to capture its error.
--- The view and query statements are ISO SQL. USE and DROP VIEW IF EXISTS are MySQL conveniences
--- (session setup and safe re-running); on a first run the two DROP VIEW lines can be skipped.
+-- All statements are ISO SQL. USE is MySQL session setup (not an ISO statement).
+-- To run this file a second time, first run SQL/cleanup_task8.sql, which drops the two views.
 USE ioms_db;
 
 -- PART 1: CREATE THE TWO VIEWS
-DROP VIEW IF EXISTS vw_product_catalog;
-DROP VIEW IF EXISTS vw_sales_order_summary;
-
 -- View 1: one base table, direct columns only. This view is updatable.
 CREATE VIEW vw_product_catalog AS
 SELECT ProductID, ProductName, UnitPrice, UnitCost, Description, CategoryID

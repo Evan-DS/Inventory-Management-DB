@@ -268,11 +268,10 @@ def main() -> int:
     task7 = (ROOT / "SQL" / "task7.sql").read_text(encoding="utf-8")
     task7 = re.sub(r"(?im)^\s*USE\s+[^;]+;\s*", "", task7)
     task7 = re.sub(r"(?m)^\s*--.*$", "", task7)
-    # SET statements only toggle MySQL's Safe Updates session setting around the UPDATE.
-    dml_statements = [s.strip() for s in task7.split(";")
-                      if s.strip() and not s.strip().upper().startswith("SET ")]
-    assert "SET SQL_SAFE_UPDATES = 0" in task7, "Task 5 UPDATE must disable Safe Updates (Workbench default is ON)"
-    assert len(dml_statements) == 3, f"Expected 3 Task 5 DML commands, found {len(dml_statements)}"
+    dml_statements = [s.strip() for s in task7.split(";") if s.strip()]
+    assert len(dml_statements) == 3, "task7.sql must contain exactly one INSERT, one UPDATE and one DELETE"
+    assert [s.split()[0].upper() for s in dml_statements] == ["INSERT", "UPDATE", "DELETE"]
+    assert "ProductID >= 1" in dml_statements[1], "Task 5 UPDATE needs a key predicate so Workbench Safe Updates accepts it"
     first_insert = dml_statements[0].upper()
     assert first_insert.startswith("INSERT INTO INVENTORYTRANSFER"), "Task 5 command 1 must insert into InventoryTransfer"
     assert "FROM PRODUCT AS P" in first_insert, "Task 5 INSERT ... SELECT must use Product as its source"

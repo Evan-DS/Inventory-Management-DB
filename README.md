@@ -67,24 +67,23 @@ The generated orders contain deliberate buying patterns (bundles such as a road 
 
 ## Run the Phase 3 SQL
 
-**Tasks 1 and 2** – on a clean database, run `SQL/task3.sql` (creates the schema) and then `SQL/task4.sql` (three INSERT forms). Do not run either over the populated dataset unless you intend to recreate the schema.
+**Tasks 1 and 2** – on a clean server, run `SQL/setup_database.sql` (creates the empty `ioms_db` database), then `SQL/task3.sql` (creates the schema) and then `SQL/task4.sql` (three INSERT forms). Do not run either over the populated dataset unless you intend to recreate the schema.
 
 **Tasks 3 to 6** – load the dump, then run these files in order:
 
 1. `SQL/task6.sql` (Task 4: seven SELECT queries)
-2. `SQL/task7.sql` (Task 5: INSERT, UPDATE, DELETE). It can be re-run: it deletes its own demonstration transfers (IDs 900001–900003). MySQL Workbench enables Safe Updates by default, which rejects the UPDATE with ERROR 1175, so the script switches Safe Updates off for that statement only and then restores the previous setting.
-3. `SQL/task8.sql` (Task 6: views). Parts 1 to 3 run as a normal script. Part 4 holds statements that are **expected to fail** (UPDATE, INSERT and DELETE on the aggregate view); run each one separately, because Workbench stops a script at the first error.
+2. `SQL/task7.sql` (Task 5: INSERT, UPDATE, DELETE). It can be re-run: it deletes its own demonstration transfers (IDs 900001–900003). The UPDATE includes an always-true key predicate (`ProductID >= 1`) so that MySQL Workbench's default Safe Updates mode accepts it.
+3. `SQL/task8.sql` (Task 6: views). Parts 1 to 3 run as a normal script. Part 4 holds statements that are **expected to fail** (UPDATE, INSERT and DELETE on the aggregate view); run each one separately, because Workbench stops a script at the first error. To run `task8.sql` a second time, first run `SQL/cleanup_task8.sql`, which drops the two views.
 
 ## ISO SQL notes
 
-The Phase 3 statements are written in ISO SQL wherever MySQL allows it: plain `CREATE TABLE` plus separate `CREATE INDEX` statements, `LEFT OUTER JOIN`, `EXISTS` / `NOT EXISTS`, `UNION ALL`, `HAVING`, `CASE`, `CAST`, and typed literals such as `TIMESTAMP '2026-11-01 00:00:00'`. The queries do not use `LIMIT`; result sets are kept short with `WHERE` and `HAVING` filters instead.
+The Phase 3 statements are written in ISO SQL wherever MySQL allows it: plain `CREATE TABLE`, `LEFT OUTER JOIN`, `EXISTS` / `NOT EXISTS`, `UNION ALL`, `HAVING`, `CASE`, `CAST`, and typed literals such as `TIMESTAMP '2026-11-01 00:00:00'`. The queries do not use `LIMIT`; result sets are kept short with `WHERE` and `HAVING` filters instead.
 
 These MySQL-specific items remain because MySQL has no ISO equivalent for them:
 
 - `AUTO_INCREMENT` (MySQL does not support ISO identity columns) and the `DATETIME` type.
-- `CREATE DATABASE ... CHARACTER SET` and `USE` (session setup, not part of the schema).
-- `DROP VIEW IF EXISTS` (only so `task8.sql` can be re-run).
-- `SET SQL_SAFE_UPDATES` around the UPDATE in `task7.sql` (a Workbench session setting, not a data change).
+- `CREATE INDEX`: the ISO standard defines no index statement, but separate `CREATE INDEX` statements are the usual way to add indexes and replace MySQL's inline `INDEX` clause.
+- `USE` (session setup, not part of the schema) and `CREATE DATABASE ... CHARACTER SET`, which is kept out of the Task 1 file in `SQL/setup_database.sql`.
 
 `tests/validate_repository.py` fails if `LIMIT`, `CONCAT`, `DATE()`, `NOW()`, `CURDATE()` or `IFNULL()` appear in the submitted SQL files.
 
